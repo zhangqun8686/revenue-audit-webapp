@@ -25,6 +25,10 @@ sys.path.insert(0, SCRIPTS_DIR)
 sys.path.insert(0, os.path.join(SCRIPTS_DIR, "utils"))
 sys.path.insert(0, os.path.join(SCRIPTS_DIR, "wrappers"))
 
+# PythonAnywhere 兼容：不再使用绝对路径引用外部 skills
+SKILLS_DIR = os.path.join(SCRIPTS_DIR, "skills")
+sys.path.insert(0, SKILLS_DIR)
+
 from flask import Flask, request, jsonify, send_from_directory, send_file
 
 app = Flask(__name__, static_folder=SCRIPT_DIR, static_url_path="")
