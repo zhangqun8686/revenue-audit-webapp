@@ -8,7 +8,7 @@ import os
 # ============================================================
 
 # 你的 PythonAnywhere 用户名（注册时填的那个）
-USERNAME = "你的用户名"
+USERNAME = "BJ10556"
 
 # 项目路径
 project_home = f"/home/{USERNAME}/revenue-audit-webapp/webapp"
