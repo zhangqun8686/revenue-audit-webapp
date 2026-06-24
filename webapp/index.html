@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>营收审计底稿 v1.0 — 智能审计助理 | 营业收入及成本</title>
+<style>
+:root {
+  --primary: #1F4E79;
+  --primary-light: #2B6DA8;
+  --primary-dark: #153A5A;
+  --accent: #2E7D32;
+  --accent-red: #C62828;
+  --accent-yellow: #F57F17;
+  --bg: #F5F7FA;
+  --sidebar-bg: #0F2940;
+  --sidebar-hover: #1A3D5C;
+  --sidebar-active: #1F4E79;
+  --card-bg: #FFFFFF;
+  --border: #DDE2E8;
+  --text: #1A1A2E;
+  --text-secondary: #5A6072;
+  --green-bg: #E8F5E9;
+  --red-bg: #FFEBEE;
+  --yellow-bg: #FFF8E1;
+  --blue-bg: #E3F2FD;
+  --radius: 10px;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.6;
+  min-height: 100vh;
+}
+.app-container { display:flex; min-height:100vh; }
+
+/* ========== SIDEBAR ========== */
+.sidebar {
+  width: 300px; min-width: 300px;
+  background: var(--sidebar-bg); color: #D0D9E4;
+  display: flex; flex-direction: column;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  position: sticky; top: 0; height: 100vh;
+  transition: transform 0.3s;
+}
+.sidebar-header { padding: 20px 20px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.sidebar-header .logo { font-size: 17px; font-weight: 700; color: white; display: flex; align-items: center; gap: 8px; }
+.sidebar-header .subtitle { font-size: 11px; color: #7A8FA6; margin-top: 4px; line-height: 1.5; }
+.sidebar-actions { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.btn-new-project {
+  width: 100%; padding: 10px 14px; border-radius: 8px;
+  border: 1px dashed rgba(255,255,255,0.25); background: transparent;
+  color: #9AB8CF; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-new-project:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.4); color: #D0D9E4; }
+
+.sidebar-search { padding: 8px 16px; }
+.sidebar-search input { width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #D0D9E4; font-size: 12px; font-family: inherit; outline: none; }
+.sidebar-search input:focus { border-color: var(--primary-light); }
+.sidebar-search input::placeholder { color: #5A7A94; }
+
+.project-list { flex: 1; overflow-y: auto; padding: 8px; }
+.project-list::-webkit-scrollbar { width: 4px; }
+.project-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+.project-item { padding: 10px 14px; border-radius: 8px; cursor: pointer; margin-bottom: 4px; transition: all 0.15s; border: 1px solid transparent; position: relative; }
+.project-item:hover { background: var(--sidebar-hover); }
+.project-item.active { background: var(--sidebar-active); border-color: rgba(255,255,255,0.2); }
+.project-item .pj-name { font-weight: 600; font-size: 13px; color: #E8EDF3; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-item .pj-meta { display: flex; gap: 12px; font-size: 11px; color: #7A8FA6; }
+.btn-delete-pj { position: absolute; top: 6px; right: 8px; width: 22px; height: 22px; border-radius: 50%; border: none; background: transparent; color: #5A7A94; cursor: pointer; font-size: 14px; display: none; align-items: center; justify-content: center; }
+.project-item:hover .btn-delete-pj { display: flex; }
+.btn-delete-pj:hover { background: rgba(198,40,40,0.2); color: #EF5350; }
+
+/* ========== MAIN ========== */
+.main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.top-bar { padding: 16px 24px; background: var(--card-bg); border-bottom: 1px solid var(--border); }
+.top-bar .page-title { font-size: 16px; font-weight: 700; }
+.top-bar .page-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+.content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+/* ========== TABS ========== */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--card-bg); border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow); }
+.tab-btn { flex: 1; padding: 10px 16px; border: none; background: transparent; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary); transition: all 0.2s; font-family: inherit; white-space: nowrap; }
+.tab-btn:hover { background: var(--blue-bg); color: var(--primary); }
+.tab-btn.active { background: var(--primary); color: white; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ========== CARDS ========== */
+.card {
+  background: var(--card-bg); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px;
+}
+.card h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--primary); }
+.card h3 .icon { margin-right: 6px; }
+
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 13px; font-family: inherit; transition: border-color 0.2s; background: #FAFBFC;
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--primary-light); outline: none; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+.btn {
+  padding: 9px 18px; border-radius: 6px; border: none; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; font-family: inherit;
+}
+.btn-primary { background: var(--primary); color: white; }
+.btn-primary:hover { background: var(--primary-light); }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.btn-outline:hover { border-color: var(--primary-light); color: var(--primary); }
+.btn-danger { background: var(--accent-red); color: white; }
+.btn-danger:hover { opacity: 0.85; }
+.btn-success { background: var(--accent); color: white; }
+.btn-success:hover { opacity: 0.85; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ========== FILE UPLOAD ========== */
+.upload-section { border: 2px dashed var(--border); border-radius: var(--radius); padding: 24px; text-align: center; margin-bottom: 14px; cursor: pointer; transition: all 0.2s; }
+.upload-section:hover { border-color: var(--primary-light); background: var(--blue-bg); }
+.upload-section.has-files { border-color: var(--accent); border-style: solid; background: var(--green-bg); }
+.upload-section input[type=file] { display: none; }
+.upload-icon { font-size: 32px; margin-bottom: 8px; }
+.upload-text { font-size: 13px; color: var(--text-secondary); }
+.upload-text strong { color: var(--primary); }
+
+.file-list { list-style: none; margin-top: 10px; }
+.file-list li { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: var(--bg); border-radius: 6px; margin-bottom: 4px; font-size: 12px; }
+.file-list li .rm { cursor: pointer; color: var(--accent-red); font-weight: 700; }
+
+.upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+
+/* ========== PROGRESS ========== */
+.progress-container { margin: 16px 0; }
+.progress-bar-bg { width: 100%; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.5s; width: 0; }
+.progress-text { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+
+/* ========== RESULTS ========== */
+.result-card { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--green-bg); border-radius: var(--radius); margin-top: 16px; border: 1px solid rgba(46,125,50,0.2); }
+.result-card.error { background: var(--red-bg); border-color: rgba(198,40,40,0.2); }
+.result-icon { font-size: 28px; }
+.download-link { color: var(--primary); font-weight: 600; text-decoration: underline; cursor: pointer; margin: 0 8px; }
+
+/* ========== SHEET SELECTION ========== */
+.sheet-selector { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.sheet-checkbox { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 12px; transition: all 0.15s; user-select: none; }
+.sheet-checkbox:hover { border-color: var(--primary-light); background: var(--blue-bg); }
+.sheet-checkbox.selected { border-color: var(--primary); background: #EEF4FA; }
+.sheet-checkbox input[type=checkbox] { display: none; }
+.sheet-checkbox .check-icon { width: 18px; height: 18px; border-radius: 3px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; transition: all 0.15s; flex-shrink: 0; }
+.sheet-checkbox.selected .check-icon { background: var(--primary); border-color: var(--primary); color: white; }
+.sheet-selector-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.btn-sm { padding: 5px 12px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text-secondary); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+.btn-sm:hover { border-color: var(--primary-light); color: var(--primary); }
+
+/* ========== PEER TABLE ========== */
+.peer-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.peer-table th, .peer-table td { padding: 8px 12px; border: 1px solid var(--border); font-size: 12px; text-align: left; }
+.peer-table th { background: var(--primary); color: white; font-weight: 600; }
+.peer-table tr:nth-child(even) { background: #F8FAFB; }
+
+/* ========== EMPTY STATE ========== */
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ========== RESPONSIVE ========== */
+.mobile-toggle { display: none; background: var(--primary); color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 18px; position: fixed; top: 10px; left: 10px; z-index: 100; }
+
+@media (max-width: 768px) {
+  .app-container { flex-direction: column; }
+  .sidebar { position: fixed; left: 0; top: 0; z-index: 99; transform: translateX(-100%); width: 280px; min-width: 280px; }
+  .sidebar.open { transform: translateX(0); }
+  .mobile-toggle { display: block; }
+  .main-area { margin-top: 48px; }
+  .tabs { flex-wrap: wrap; }
+  .tab-btn { flex: auto; font-size: 12px; padding: 8px 10px; }
+  .form-row, .form-row-3 { grid-template-columns: 1fr; }
+  .upload-grid { grid-template-columns: 1fr; }
+  .top-bar { padding: 12px 16px; }
+  .content { padding: 12px 16px; }
+}
+
+@media (max-width: 480px) {
+  .sidebar { width: 100%; }
+  .card { padding: 14px; }
+  .tab-btn { font-size: 11px; padding: 6px 8px; }
+}
+
+/* ========== TOAST ========== */
+.toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 8px; color: white; font-size: 13px; font-weight: 600; z-index: 200; animation: slideIn 0.3s; box-shadow: 0 4px 16px rgba(0,0,0,0.15); }
+.toast.success { background: var(--accent); }
+.toast.error { background: var(--accent-red); }
+.toast.info { background: var(--primary); }
+@keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+</style>
+</head>
+<body>
+<!-- Mobile Toggle -->
+<button class="mobile-toggle" onclick="toggleSidebar()">&#9776;</button>
+
+<div class="app-container">
+<!-- ===== SIDEBAR ===== -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">&#128202; 营收审计底稿 v1.0</div>
+    <div class="subtitle">营业收入及成本审计<br>8 Sheet 底稿自动生成</div>
+  </div>
+  <div class="sidebar-actions">
+    <button class="btn-new-project" onclick="createNewProject()">+ 新建项目</button>
+  </div>
+  <div class="sidebar-search">
+    <input type="text" placeholder="&#128269; 搜索项目..." oninput="filterProjects()" id="searchInput">
+  </div>
+  <div class="project-list" id="projectList">
+    <div class="empty-state"><div class="icon">&#128203;</div><p style="font-size:12px;">暂无项目<br>点击上方按钮新建</p></div>
+  </div>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<main class="main-area">
+  <div class="top-bar">
+    <div>
+      <div class="page-title" id="pageTitle">选择或新建项目</div>
+      <div class="page-desc" id="pageDesc">上传源文件并自动生成审计底稿</div>
+    </div>
+  </div>
+
+  <div class="content" id="mainContent">
+    <!-- Placeholder when no project -->
+    <div class="empty-state" id="noProjectMsg">
+      <div class="icon">&#128221;</div>
+      <p><strong>欢迎使用营收审计底稿系统</strong></p>
+      <p style="margin-top:6px;">在左侧边栏创建一个新项目，<br>然后上传科目余额表、营业收入明细表等源文件，<br>系统将自动生成完整的审计底稿。</p>
+    </div>
+
+    <!-- Project content (hidden initially) -->
+    <div id="projectContent" style="display:none">
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('overview')">&#128196; 项目概览</button>
+        <button class="tab-btn" onclick="switchTab('upload')">&#128194; 文件上传</button>
+        <button class="tab-btn" onclick="switchTab('peer')">&#128200; 可比公司</button>
+        <button class="tab-btn" onclick="switchTab('generate')">&#9889; 底稿生成</button>
+      </div>
+
+      <!-- Tab: 项目概览 -->
+      <div class="tab-content active" id="tab-overview">
+        <div class="card">
+          <h3>&#128196; 审计元信息</h3>
+          <div class="form-row">
+            <div class="form-group"><label>被审计单位（全称）*</label><input id="inp-entity" placeholder="如：北京XX科技有限公司" onchange="saveMeta()"></div>
+            <div class="form-group"><label>审计期间*</label><input id="inp-period" placeholder="如：2025年度" onchange="saveMeta()"></div>
+          </div>
+          <div class="form-row-3">
+            <div class="form-group"><label>编制人</label><input id="inp-preparer" placeholder="编制人姓名" onchange="saveMeta()"></div>
+            <div class="form-group"><label>编制日期</label><input id="inp-prepDate" placeholder="如：2025年12月31日" onchange="saveMeta()"></div>
+            <div class="form-group"><label>复核人</label><input id="inp-reviewer" placeholder="复核人姓名" onchange="saveMeta()"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>复核日期</label><input id="inp-revDate" placeholder="如：2026年01月15日" onchange="saveMeta()"></div>
+            <div class="form-group"><label>重要性阈值-绝对额</label><input id="inp-thresholdAbs" type="number" value="100000" onchange="saveMeta()"></div>
+            <div class="form-group"><label>重要性阈值-相对比例</label><input id="inp-thresholdPct" type="number" value="0.2" step="0.01" min="0" max="1" onchange="saveMeta()"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>&#128203; 文件概览</h3>
+          <div id="fileSummary" style="font-size:13px; color:var(--text-secondary);">
+            尚未上传任何文件。请切换到「文件上传」标签页上传审计源文件。
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: 文件上传 -->
+      <div class="tab-content" id="tab-upload">
+        <div class="upload-grid">
+          <div>
+            <div class="card">
+              <h3>&#128203; 科目余额表</h3>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">包含收入和成本科目的发生额数据</p>
+              <div class="upload-section" id="upload-balance" onclick="document.getElementById('file-balance').click()">
+                <div class="upload-icon">&#128196;</div>
+                <div class="upload-text">点击或拖拽上传<br><strong>科目余额表</strong> (.xlsx/.csv)</div>
+              </div>
+              <input type="file" id="file-balance" accept=".xlsx,.xls,.csv" onchange="handleFileUpload('balance_sheet', this)" style="display:none" multiple>
+              <ul class="file-list" id="list-balance"></ul>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <h3>&#128467; 序时账 (可选)</h3>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">包含月度收入/成本科目明细记录</p>
+              <div class="upload-section" id="upload-journal" onclick="document.getElementById('file-journal').click()">
+                <div class="upload-icon">&#128196;</div>
+                <div class="upload-text">点击或拖拽上传<br><strong>序时账</strong> (.xlsx/.csv)</div>
+              </div>
+              <input type="file" id="file-journal" accept=".xlsx,.xls,.csv" onchange="handleFileUpload('journal', this)" style="display:none" multiple>
+              <ul class="file-list" id="list-journal"></ul>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <h3>&#128179; 营业收入明细表</h3>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">含客户名称、期间、收入金额列</p>
+              <div class="upload-section" id="upload-revenue" onclick="document.getElementById('file-revenue').click()">
+                <div class="upload-icon">&#128196;</div>
+                <div class="upload-text">点击或拖拽上传<br><strong>营业收入明细表</strong> (.xlsx/.csv)</div>
+              </div>
+              <input type="file" id="file-revenue" accept=".xlsx,.xls,.csv" onchange="handleFileUpload('revenue_detail', this)" style="display:none" multiple>
+              <ul class="file-list" id="list-revenue"></ul>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <h3>&#128200; 可比公司数据</h3>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">如无可直接使用搜索功能</p>
+              <div class="upload-section" id="upload-peer" onclick="document.getElementById('file-peer').click()">
+                <div class="upload-icon">&#128196;</div>
+                <div class="upload-text">点击或拖拽上传<br><strong>可比公司数据</strong> (.xlsx/.csv)<br><small>或使用「可比公司」标签页搜索</small></div>
+              </div>
+              <input type="file" id="file-peer" accept=".xlsx,.xls,.csv" onchange="handleFileUpload('peer_data', this)" style="display:none" multiple>
+              <ul class="file-list" id="list-peer"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: 可比公司搜索 -->
+      <div class="tab-content" id="tab-peer">
+        <div class="card">
+          <h3>&#128270; 搜索同行业可比公司</h3>
+          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+            基于被审计单位名称或行业关键词，自动从公开金融数据源搜索同行业可比公司的毛利率数据。
+          </p>
+          <div style="display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
+            <input id="search-company" placeholder="被审计单位名称" style="flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:6px;font-size:13px;" value="">
+            <input id="search-industry" placeholder="行业关键词（可选）" style="flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:6px;font-size:13px;">
+            <button class="btn btn-primary" onclick="searchPeers()" id="btn-search-peers">&#128270; 搜索</button>
+          </div>
+          <div id="peerStatus"></div>
+          <div id="peerResults" style="overflow-x:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Tab: 底稿生成 -->
+      <div class="tab-content" id="tab-generate">
+        <div class="card">
+          <h3>&#128203; 选择生成底稿 Sheet</h3>
+          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">
+            勾选需要生成的 Sheet，未勾选将跳过。默认全选。
+          </p>
+          <div class="sheet-selector-actions">
+            <button class="btn-sm" onclick="selectAllSheets(true)">&#9745; 全选</button>
+            <button class="btn-sm" onclick="selectAllSheets(false)">&#9744; 取消全选</button>
+          </div>
+          <div class="sheet-selector" id="sheetSelector">
+          </div>
+        </div>
+        <div class="card">
+          <h3>&#9889; 生成审计底稿</h3>
+          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+            将根据上方勾选内容生成对应 Sheet 的审计底稿工作簿。<br>
+            已勾选 <strong><span id="selectedCount">8</span>/8</strong> 个 Sheet。
+          </p>
+          <button class="btn btn-success" onclick="generateWorkpaper()" id="btn-generate">&#9201; 开始生成底稿</button>
+          <div class="progress-container" id="progressArea" style="display:none;">
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+            <div class="progress-text">
+              <span id="progressLabel">准备中...</span>
+              <span id="progressPercent">0%</span>
+            </div>
+          </div>
+          <div id="resultArea"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+// ============================================================
+// GLOBAL STATE
+// ============================================================
+let currentProjectId = null;
+let currentProject = null;
+let projects = [];
+let pollTimer = null;
+
+const API = "/api";
+
+// ============================================================
+// INIT
+// ============================================================
+(async function init() {
+  await loadProjects();
+  initSheetSelector();
+})();
+
+// ============================================================
+// PROJECT MANAGEMENT
+// ============================================================
+async function loadProjects() {
+  try {
+    const res = await fetch(`${API}/projects`);
+    projects = await res.json();
+    renderProjectList();
+  } catch(e) { console.error(e); }
+}
+
+function renderProjectList(filter) {
+  const el = document.getElementById("projectList");
+  let list = projects;
+  if (filter) {
+    const q = filter.toLowerCase();
+    list = list.filter(p => (p.name||"").toLowerCase().includes(q) || (p.entity||"").toLowerCase().includes(q));
+  }
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">&#128203;</div><p style="font-size:12px;">' + (filter ? '未找到匹配项目' : '暂无项目') + '</p></div>';
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <div class="project-item ${p.id===currentProjectId?'active':''}" onclick="selectProject('${p.id}')">
+      <div class="pj-name">${escHtml(p.name)}</div>
+      <div class="pj-meta">
+        <span>${escHtml(p.entity||'未设置单位')}</span>
+        <span>${escHtml(p.period||'未设置期间')}</span>
+      </div>
+      <button class="btn-delete-pj" onclick="event.stopPropagation();deleteProject('${p.id}')" title="删除">&#10005;</button>
+    </div>
+  `).join("");
+}
+
+function filterProjects() {
+  const q = document.getElementById("searchInput").value;
+  renderProjectList(q);
+}
+
+async function createNewProject() {
+  const name = prompt("请输入项目名称:", "新审计项目");
+  if (!name) return;
+  try {
+    const res = await fetch(`${API}/projects`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name}),
+    });
+    const p = await res.json();
+    projects.unshift(p);
+    renderProjectList();
+    selectProject(p.id);
+    showToast("项目已创建", "success");
+  } catch(e) { showToast("创建失败", "error"); }
+}
+
+async function selectProject(id) {
+  try {
+    const res = await fetch(`${API}/projects/${id}`);
+    if (!res.ok) throw new Error("项目不存在");
+    currentProject = await res.json();
+    currentProjectId = id;
+    renderProjectList(document.getElementById("searchInput").value);
+    bindProjectData();
+    document.getElementById("noProjectMsg").style.display = "none";
+    document.getElementById("projectContent").style.display = "block";
+    document.getElementById("pageTitle").textContent = currentProject.name || "未命名项目";
+    document.getElementById("pageDesc").textContent = `${currentProject.entity||"未设置单位"} | ${currentProject.period||"未设置期间"}`;
+    // close mobile sidebar
+    document.getElementById("sidebar").classList.remove("open");
+    // refresh tab
+    const activeTab = document.querySelector(".tab-btn.active");
+    if (activeTab) switchTab(activeTab.textContent.includes("概览") ? "overview" :
+      activeTab.textContent.includes("文件") ? "upload" :
+      activeTab.textContent.includes("可比") ? "peer" : "generate");
+  } catch(e) { showToast("加载项目失败", "error"); }
+}
+
+function bindProjectData() {
+  if (!currentProject) return;
+  document.getElementById("inp-entity").value = currentProject.entity || "";
+  document.getElementById("inp-period").value = currentProject.period || "";
+  document.getElementById("inp-preparer").value = currentProject.preparer || "";
+  document.getElementById("inp-prepDate").value = currentProject.prepDate || "";
+  document.getElementById("inp-reviewer").value = currentProject.reviewer || "";
+  document.getElementById("inp-revDate").value = currentProject.revDate || "";
+  document.getElementById("inp-thresholdAbs").value = currentProject.thresholdAbs || 100000;
+  document.getElementById("inp-thresholdPct").value = currentProject.thresholdPct || 0.2;
+  document.getElementById("search-company").value = currentProject.entity || "";
+  updateFileSummary();
+  updateFileLists();
+}
+
+async function saveMeta() {
+  if (!currentProjectId) return;
+  const data = {
+    entity: document.getElementById("inp-entity").value,
+    period: document.getElementById("inp-period").value,
+    preparer: document.getElementById("inp-preparer").value,
+    prepDate: document.getElementById("inp-prepDate").value,
+    reviewer: document.getElementById("inp-reviewer").value,
+    revDate: document.getElementById("inp-revDate").value,
+    thresholdAbs: parseFloat(document.getElementById("inp-thresholdAbs").value) || 100000,
+    thresholdPct: parseFloat(document.getElementById("inp-thresholdPct").value) || 0.2,
+  };
+  try {
+    const res = await fetch(`${API}/projects/${currentProjectId}`, {
+      method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data),
+    });
+    currentProject = await res.json();
+    document.getElementById("pageDesc").textContent = `${currentProject.entity||"未设置单位"} | ${currentProject.period||"未设置期间"}`;
+    document.getElementById("search-company").value = currentProject.entity || "";
+  } catch(e) { showToast("保存失败", "error"); }
+}
+
+async function deleteProject(id) {
+  if (!confirm("确定删除此项目？所有相关文件将被清除。")) return;
+  try {
+    await fetch(`${API}/projects/${id}`, {method: "DELETE"});
+    projects = projects.filter(p => p.id !== id);
+    if (currentProjectId === id) {
+      currentProjectId = null;
+      currentProject = null;
+      document.getElementById("noProjectMsg").style.display = "";
+      document.getElementById("projectContent").style.display = "none";
+    }
+    renderProjectList(document.getElementById("searchInput").value);
+    showToast("项目已删除", "success");
+  } catch(e) { showToast("删除失败", "error"); }
+}
+
+// ============================================================
+// FILE UPLOAD
+// ============================================================
+async function handleFileUpload(fileType, inputEl) {
+  if (!currentProjectId) { showToast("请先选择或创建项目", "error"); return; }
+  const files = inputEl.files;
+  if (!files.length) return;
+
+  for (let f of files) {
+    const formData = new FormData();
+    formData.append("files", f);
+    formData.append("fileType", fileType);
+    try {
+      const res = await fetch(`${API}/projects/${currentProjectId}/upload`, {
+        method: "POST", body: formData,
+      });
+      const data = await res.json();
+      if (data.success) showToast(`${f.name} 上传成功`, "success");
+    } catch(e) { showToast(`上传失败: ${f.name}`, "error"); }
+  }
+  inputEl.value = "";
+  await refreshProject();
+  updateFileLists();
+  updateFileSummary();
+}
+
+async function refreshProject() {
+  try {
+    const res = await fetch(`${API}/projects/${currentProjectId}`);
+    currentProject = await res.json();
+  } catch(e) {}
+}
+
+function updateFileLists() {
+  if (!currentProject || !currentProject.files) return;
+  const typeNames = {
+    balance_sheet: "list-balance",
+    journal: "list-journal",
+    revenue_detail: "list-revenue",
+    peer_data: "list-peer",
+  };
+  for (let [ftype, listId] of Object.entries(typeNames)) {
+    const el = document.getElementById(listId);
+    const files = currentProject.files[ftype] || [];
+    if (files.length) {
+      const uploadEl = document.getElementById(`upload-${ftype.replace('_','-')}`);
+      if (uploadEl) uploadEl.classList.add("has-files");
+    }
+    el.innerHTML = files.map(f => `
+      <li>${escHtml(f.name)} <span style="font-size:11px;color:var(--text-secondary)">(${formatSize(f.size)})</span></li>
+    `).join("");
+  }
+}
+
+function updateFileSummary() {
+  const el = document.getElementById("fileSummary");
+  if (!currentProject || !currentProject.files) {
+    el.innerHTML = '<span style="font-size:13px;color:var(--text-secondary)">尚未上传任何文件。</span>';
+    return;
+  }
+  const parts = [];
+  for (let [ftype, flist] of Object.entries(currentProject.files)) {
+    const names = {
+      balance_sheet: "科目余额表",
+      journal: "序时账",
+      revenue_detail: "营业收入明细表",
+      peer_data: "可比公司数据",
+    };
+    if (flist && flist.length) {
+      parts.push(`<strong>${names[ftype]||ftype}</strong>: ${flist.length} 个文件`);
+    }
+  }
+  el.innerHTML = parts.length ? parts.join("<br>") : '<span style="font-size:13px;color:var(--text-secondary)">尚未上传任何文件。</span>';
+}
+
+function formatSize(bytes) {
+  if (!bytes) return "0 B";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + " KB";
+  return (bytes/(1024*1024)).toFixed(1) + " MB";
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(name) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+  document.querySelector(`.tab-btn:nth-child(${
+    name==='overview'?1:name==='upload'?2:name==='peer'?3:4
+  })`).classList.add("active");
+  document.getElementById(`tab-${name}`).classList.add("active");
+
+  // Refresh sheet selector on generate tab
+  if (name === "generate") initSheetSelector();
+
+  // Refresh peer tab data
+  if (name === "peer" && currentProject && currentProject.peerData) {
+    renderPeerTable(currentProject.peerData);
+  }
+}
+
+// ============================================================
+// PEER SEARCH
+// ============================================================
+async function searchPeers() {
+  if (!currentProjectId) { showToast("请先选择项目", "error"); return; }
+  const btn = document.getElementById("btn-search-peers");
+  const statusEl = document.getElementById("peerStatus");
+  btn.disabled = true;
+  btn.textContent = "搜索中...";
+  statusEl.innerHTML = '<p style="color:var(--primary);font-size:13px;">&#9201; 正在搜索可比公司数据...</p>';
+  document.getElementById("peerResults").innerHTML = "";
+
+  try {
+    const companyName = document.getElementById("search-company").value || currentProject.entity || "";
+    const industry = document.getElementById("search-industry").value || "";
+    const res = await fetch(`${API}/projects/${currentProjectId}/search-peers`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({companyName, industry}),
+    });
+    const data = await res.json();
+    if (data.success && data.results && data.results.length) {
+      statusEl.innerHTML = `<p style="color:var(--accent);font-size:13px;">&#9989; 找到 ${data.count} 条可比公司数据</p>`;
+      renderPeerTable(data.results);
+    } else if (data.results && data.results.length === 0) {
+      statusEl.innerHTML = '<p style="color:var(--accent-yellow);font-size:13px;">&#9888; 未找到可比公司数据。建议：<br>1. 尝试输入更具体的行业关键词<br>2. 切换到「文件上传」标签页手动上传可比公司 Excel 数据</p>';
+      document.getElementById("peerResults").innerHTML = "";
+    }
+  } catch(e) {
+    statusEl.innerHTML = `<p style="color:var(--accent-red);font-size:13px;">&#10060; 搜索失败: ${e.message}</p>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "搜索";
+    await refreshProject();
+  }
+}
+
+function renderPeerTable(peerData) {
+  if (!peerData || !peerData.length) {
+    document.getElementById("peerResults").innerHTML = "";
+    return;
+  }
+  const cols = Object.keys(peerData[0]);
+  let html = '<table class="peer-table"><thead><tr>';
+  cols.forEach(c => html += `<th>${escHtml(c)}</th>`);
+  html += '</tr></thead><tbody>';
+  peerData.forEach(row => {
+    html += '<tr>';
+    cols.forEach(c => {
+      let val = row[c];
+      if (c === "毛利率" && typeof val === "number") val = (val*100).toFixed(1) + "%";
+      html += `<td>${escHtml(String(val??""))}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById("peerResults").innerHTML = html;
+}
+
+// ============================================================
+// SHEET SELECTION
+// ============================================================
+const ALL_SHEETS = [
+  { id: "cover",        name: "底稿封面",       desc: "审计基本信息和编制人员" },
+  { id: "checking",     name: "审定表",         desc: "收入/成本科目审定及差异分析" },
+  { id: "detail",       name: "明细表",         desc: "收入/成本科目明细数据" },
+  { id: "monthly",      name: "月度波动分析",    desc: "各月收入/成本波动趋势分析" },
+  { id: "margin",       name: "毛利率分析",      desc: "分产品/分业务毛利率计算与分析" },
+  { id: "peer_margin",  name: "同业毛利率对比",   desc: "与同行业可比公司毛利率对比" },
+  { id: "customer",     name: "客户变动分析",    desc: "新增/流失客户及收入变动分析" },
+  { id: "disclosure",   name: "披露表",         desc: "审计附注披露数据汇总" },
+];
+
+let selectedSheets = new Set(ALL_SHEETS.map(s => s.id));
+
+function initSheetSelector() {
+  const el = document.getElementById("sheetSelector");
+  el.innerHTML = ALL_SHEETS.map(s => {
+    const checked = selectedSheets.has(s.id) ? "selected" : "";
+    return `
+      <label class="sheet-checkbox ${checked}" id="sheet-${s.id}" onclick="toggleSheet('${s.id}')">
+        <span class="check-icon">${checked ? '&#10003;' : ''}</span>
+        <div>
+          <strong>${s.name}</strong>
+          <div style="font-size:10px;color:var(--text-secondary)">${s.desc}</div>
+        </div>
+      </label>
+    `;
+  }).join("");
+  updateSelectedCount();
+}
+
+function toggleSheet(id) {
+  if (selectedSheets.has(id)) {
+    selectedSheets.delete(id);
+  } else {
+    selectedSheets.add(id);
+  }
+  const el = document.getElementById(`sheet-${id}`);
+  const icon = el.querySelector(".check-icon");
+  if (selectedSheets.has(id)) {
+    el.classList.add("selected");
+    icon.innerHTML = "&#10003;";
+  } else {
+    el.classList.remove("selected");
+    icon.innerHTML = "";
+  }
+  updateSelectedCount();
+}
+
+function selectAllSheets(select) {
+  if (select) {
+    selectedSheets = new Set(ALL_SHEETS.map(s => s.id));
+  } else {
+    selectedSheets = new Set();
+  }
+  initSheetSelector();
+}
+
+function updateSelectedCount() {
+  document.getElementById("selectedCount").textContent = selectedSheets.size;
+}
+
+// ============================================================
+// GENERATE WORKPAPER
+// ============================================================
+async function generateWorkpaper() {
+  if (!currentProjectId) { showToast("请先选择项目", "error"); return; }
+  if (selectedSheets.size === 0) { showToast("请至少勾选一个 Sheet", "error"); return; }
+  const btn = document.getElementById("btn-generate");
+  btn.disabled = true;
+  btn.textContent = "启动中...";
+  document.getElementById("resultArea").innerHTML = "";
+  document.getElementById("progressArea").style.display = "block";
+
+  try {
+    const res = await fetch(`${API}/projects/${currentProjectId}/generate`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ sheets: Array.from(selectedSheets) }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast("底稿生成任务已启动", "success");
+      startPolling();
+    }
+  } catch(e) {
+    showToast("启动失败: " + e.message, "error");
+    btn.disabled = false;
+    btn.textContent = "开始生成底稿";
+  }
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  document.getElementById("btn-generate").disabled = true;
+  document.getElementById("btn-generate").textContent = "生成中...";
+  pollTimer = setInterval(pollProgress, 1500);
+}
+
+async function pollProgress() {
+  try {
+    const res = await fetch(`${API}/projects/${currentProjectId}/progress`);
+    const task = await res.json();
+    const fill = document.getElementById("progressFill");
+    const label = document.getElementById("progressLabel");
+    const pct = document.getElementById("progressPercent");
+
+    fill.style.width = (task.progress||0) + "%";
+    label.textContent = task.message || task.stepLabel || "处理中...";
+    pct.textContent = (task.progress||0) + "%";
+
+    if (task.status === "done") {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      document.getElementById("btn-generate").disabled = false;
+      document.getElementById("btn-generate").textContent = "&#8635; 重新生成";
+
+      // Show download links
+      const resultEl = document.getElementById("resultArea");
+      resultEl.innerHTML = `
+        <div class="result-card">
+          <div class="result-icon">&#9989;</div>
+          <div style="flex:1">
+            <strong style="font-size:14px;">底稿生成完成！</strong>
+            <p style="font-size:12px;color:var(--text-secondary);margin-top:4px">
+              <a class="download-link" href="${API}/projects/${currentProjectId}/download">&#128196; 下载审计底稿（完整版）</a>
+              <a class="download-link" href="${API}/projects/${currentProjectId}/download/customer">&#128196; 下载客户变动分析</a>
+              <a class="download-link" href="${API}/projects/${currentProjectId}/download/peer">&#128196; 下载同业毛利率对比</a>
+            </p>
+          </div>
+        </div>
+      `;
+      showToast("底稿已生成！点击链接下载。", "success");
+    } else if (task.status === "error") {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      document.getElementById("btn-generate").disabled = false;
+      document.getElementById("btn-generate").textContent = "&#8635; 重新生成";
+      document.getElementById("resultArea").innerHTML = `
+        <div class="result-card error">
+          <div class="result-icon">&#10060;</div>
+          <div style="flex:1">
+            <strong>生成失败</strong>
+            <p style="font-size:12px;margin-top:4px;">${escHtml(task.message||"未知错误")}</p>
+          </div>
+        </div>
+      `;
+      showToast("生成失败: " + task.message, "error");
+    }
+  } catch(e) {}
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function toggleSidebar() {
+  document.getElementById("sidebar").classList.toggle("open");
+}
+
+function showToast(msg, type) {
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+function escHtml(str) { return (str||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+</script>
+</body>
+</html>

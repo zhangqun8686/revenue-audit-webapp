@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: revenue-audit
+    env: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: cd webapp && gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --chdir . server:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
